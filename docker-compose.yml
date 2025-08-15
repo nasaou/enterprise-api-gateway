@@ -1,0 +1,164 @@
+services:
+  # --- User Service ---
+  user-service:
+    build: ./user-service
+    container_name: user_service_container
+    ports:
+      - "5001:5001"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: "postgresql://user:password@user-service-db:5432/user_service_db"
+    networks:
+      - my_project_network
+    depends_on:
+      user-service-db:
+        condition: service_healthy
+
+  # --- Product Service ---
+  product-service:
+    build: ./product-service
+    container_name: product_service_container
+    ports:
+      - "5002:5002"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: "postgresql://user:password@product-service-db:5432/product_service_db"
+    networks:
+      - my_project_network
+    depends_on:
+      product-service-db:
+        condition: service_healthy
+
+  # --- Auth Service (NEW) ---
+  auth-service:
+    build: ./auth-service
+    container_name: auth_service_container
+    ports:
+      - "5003:5003"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: "postgresql://user:password@auth-service-db:5432/auth_db"
+      SECRET_KEY: bokettonadi2811
+    networks:
+      - my_project_network
+    depends_on:
+      auth-service-db:
+        condition: service_healthy
+  order-service:
+    build: ./order-service
+    container_name: order_service_container
+    ports:
+      - "5004:5004"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      DATABASE_URL: "postgresql://user:password@order-service-db:5432/order_service_db"
+    networks:
+      - my_project_network
+    depends_on:
+      order-service-db:
+        condition: service_healthy
+
+  # --- API Gateway Service ---
+  api-gateway:
+    build: ./api-gateway
+    container_name: api_gateway_container
+    ports:
+      - "8000:8000"
+    environment:
+      PYTHONUNBUFFERED: "1"
+      SECRET_KEY: "bokettonadi2811"
+    networks:
+      - my_project_network
+    depends_on:
+      - user-service
+      - product-service
+      - auth-service
+      - redis
+      - order-service
+
+  # --- Dedicated User Service Database ---
+  user-service-db:
+    image: postgres:13-alpine
+    container_name: user_service_db_container
+    environment:
+      POSTGRES_DB: user_service_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - user_db_data:/var/lib/postgresql/data
+    networks:
+      - my_project_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d user_service_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- Dedicated Product Service Database ---
+  product-service-db:
+    image: postgres:13-alpine
+    container_name: product_service_db_container
+    environment:
+      POSTGRES_DB: product_service_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - product_db_data:/var/lib/postgresql/data
+    networks:
+      - my_project_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d product_service_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # --- Dedicated Auth Service Database (NEW) ---
+  auth-service-db:
+    image: postgres:13-alpine
+    container_name: auth_service_db_container
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - auth_db_data:/var/lib/postgresql/data
+    networks:
+      - my_project_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d auth_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis-cache
+    networks:
+      - my_project_network
+  # --- Dedicated Order Service Database (NEW) ---
+  order-service-db:
+    image: postgres:13-alpine
+    container_name: order_service_db_container
+    environment:
+      POSTGRES_DB: order_service_db
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    volumes:
+      - order_db_data:/var/lib/postgresql/data
+    networks:
+      - my_project_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d order_service_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+# --- Networks and Volumes (Updated) ---
+networks:
+  my_project_network:
+
+volumes:
+  user_db_data:
+  product_db_data:
+  auth_db_data:
+  order_db_data:
